@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>輪盤主控台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8E%A1%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body data-theme="classic">
@@ -34,13 +35,13 @@
 
     <div class="side">
       <div class="tabs">
-        <button data-tab="items" class="active">名單</button>
+        <button data-tab="items" class="active">號碼</button>
         <button data-tab="conns">連線管理</button>
         <button data-tab="settings">設定</button>
         <button data-tab="history">紀錄</button>
       </div>
       <div class="card">
-        <!-- 名單 -->
+        <!-- 號碼 -->
         <div data-panel="items">
           <section>
             <label class="drop" id="drop">
@@ -56,13 +57,13 @@
           </section>
           <section>
             <form id="add-form" class="row" style="flex-wrap:nowrap">
-              <input type="text" id="add-name" placeholder="新增項目名稱" maxlength="40" style="flex:1">
+              <input type="text" id="add-name" placeholder="新增號碼" maxlength="40" style="flex:1">
               <input type="number" id="add-weight" value="1" min="0.1" step="0.1" style="width:4.5em" title="權重">
               <button type="submit">新增</button>
             </form>
           </section>
           <section>
-            <div class="muted" style="margin-bottom:6px">共 <span id="item-count">0</span> 項（權重越大，扇形與機率越大）</div>
+            <div class="muted" style="margin-bottom:6px">共 <span id="item-count">0</span> 個號碼（權重越大，扇形與機率越大）</div>
             <ul class="list" id="item-list"></ul>
           </section>
         </div>
@@ -117,8 +118,8 @@
             <label class="check"><input type="radio" name="mode" value="open"> 開放模式（所有連線裝置都可轉動）</label>
           </section>
           <section>
-            <h3>抽獎規則</h3>
-            <label class="check"><input type="checkbox" id="s-remove"> 中獎後自動移除</label>
+            <h3>開號規則</h3>
+            <label class="check"><input type="checkbox" id="s-remove"> 開出後自動移除該號碼</label>
             <label class="check"><input type="checkbox" id="s-sound"> 音效</label>
           </section>
         </div>
@@ -131,7 +132,7 @@
             <button class="small danger" id="btn-clear-history">清除紀錄</button>
           </div>
           <table>
-            <thead><tr><th>#</th><th>時間</th><th>中獎</th><th>觸發者</th></tr></thead>
+            <thead><tr><th>#</th><th>時間</th><th>號碼</th><th>觸發者</th></tr></thead>
             <tbody id="history-body"></tbody>
           </table>
           <p class="muted hidden" id="no-history">尚無紀錄。</p>

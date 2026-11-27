@@ -78,24 +78,109 @@ async function syncClock(conn) {
 const Sound = {
   ctx: null,
   enabled: true,
+  /** Browsers (especially iOS) only allow audio after a tap, so this runs on every tap/keypress. */
   unlock() {
-    if (this.ctx) return;
-    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* no audio */ }
+    try {
+      if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+    } catch { /* no audio */ }
   },
-  beep(freq, dur, type = 'square', vol = 0.06, delay = 0) {
-    if (!this.enabled || !this.ctx) return;
+  ready() { return this.enabled && this.ctx && this.ctx.state === 'running'; },
+
+  beep(freq, dur, type = 'square', vol = 0.06, delay = 0, attack = 0.005) {
+    if (!this.ready()) return;
     const t = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
     osc.type = type; osc.frequency.value = freq;
-    gain.gain.setValueAtTime(vol, t);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(vol, t + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(gain).connect(this.ctx.destination);
-    osc.start(t); osc.stop(t + dur);
+    osc.start(t); osc.stop(t + dur + 0.05);
   },
-  tick() { this.beep(1200, 0.03); },
-  win() { [523, 659, 784, 1047].forEach((f, i) => this.beep(f, 0.35, 'triangle', 0.12, i * 0.12)); },
+
+  /** Filtered white noise, used for whooshes and cymbals. */
+  noise(dur, vol, delay = 0, filterType = 'highpass', fromHz = 4000, toHz = fromHz) {
+    if (!this.ready()) return;
+    const c = this.ctx, t = c.currentTime + delay;
+    const buf = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(), filter = c.createBiquadFilter(), gain = c.createGain();
+    src.buffer = buf;
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(fromHz, t);
+    filter.frequency.exponentialRampToValueAtTime(toHz, t + dur);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(filter).connect(gain).connect(c.destination);
+    src.start(t); src.stop(t + dur);
+  },
+
+  /** Rising sweep + "go" chime when the wheel starts turning. */
+  spinStart() {
+    if (!this.ready()) return;
+    const c = this.ctx, t = c.currentTime;
+    const osc = c.createOscillator(), filter = c.createBiquadFilter(), gain = c.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, t);
+    osc.frequency.exponentialRampToValueAtTime(900, t + 0.55);
+    filter.type = 'lowpass'; filter.frequency.value = 1800;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.09, t + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    osc.connect(filter).connect(gain).connect(c.destination);
+    osc.start(t); osc.stop(t + 0.65);
+    this.noise(0.6, 0.12, 0, 'bandpass', 400, 3000);
+    this.beep(880, 0.25, 'triangle', 0.12, 0.5);
+    this.beep(1320, 0.4, 'triangle', 0.12, 0.62);
+  },
+
+  tick() {
+    // At full speed slices pass every frame; cap the rate so it clicks instead of buzzing.
+    const now = performance.now();
+    if (now - (this.lastTick || 0) < 55) return;
+    this.lastTick = now;
+    this.beep(1100 + Math.random() * 200, 0.035, 'square', 0.05);
+  },
+
+  /** Bell when the wheel stops. */
+  stop() {
+    this.beep(1568, 0.9, 'sine', 0.16);
+    this.beep(2093, 0.7, 'sine', 0.08, 0.01);
+    this.beep(3136, 0.4, 'sine', 0.04, 0.02);
+  },
+
+  /** Fanfare + cymbal when the winning number is shown. */
+  win() {
+    const lead = [392, 523, 659, 784];                      // G4 C5 E5 G5
+    lead.forEach((f, i) => {
+      this.beep(f, 0.18, 'square', 0.07, i * 0.11);
+      this.beep(f, 0.18, 'triangle', 0.1, i * 0.11);
+    });
+    const at = lead.length * 0.11;
+    [523, 659, 784, 1047].forEach(f => {                     // sustained C major chord
+      this.beep(f, 1.4, 'triangle', 0.09, at, 0.02);
+      this.beep(f * 1.003, 1.4, 'sawtooth', 0.025, at, 0.02);
+    });
+    this.noise(1.2, 0.1, at, 'highpass', 6000, 3000);
+  },
 };
-['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => Sound.unlock(), { once: true }));
+['pointerdown', 'keydown', 'touchend'].forEach(ev => window.addEventListener(ev, () => Sound.unlock()));
+
+/** Floating "turn sound on" button, shown while the browser is still blocking audio (common on phones). */
+function attachSoundButton() {
+  const btn = document.createElement('button');
+  btn.className = 'sound-btn hidden';
+  btn.textContent = '🔇 點我開啟音效';
+  btn.addEventListener('click', () => { Sound.unlock(); setTimeout(refresh, 100); });
+  document.body.appendChild(btn);
+  function refresh() { btn.classList.toggle('hidden', !Sound.enabled || Sound.ctx?.state === 'running'); }
+  setInterval(refresh, 1000);
+  refresh();
+}
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- wheel ----------
 
@@ -128,13 +213,16 @@ class WheelView {
 
   /** Applies room state. While an animation runs, the wheel keeps its current items so it doesn't jump. */
   setState(state) {
-    if (!this.spin) this.items = state.items;
+    // While spinning or flashing the result, keep the current slices so the wheel doesn't jump
+    // (the server may already have removed the winning number).
+    if (!this.spin && !this.highlight) this.items = state.items;
     this.pendingItems = state.items;
     const s = state.spin;
     if (s.isSpinning && s.spinId !== this.finishedSpinId && (!this.spin || this.spin.spinId !== s.spinId)) {
+      this.highlight = null;
       this.items = state.items;
-      this.spin = { ...s };
-    } else if (!s.isSpinning && !this.spin) {
+      this.spin = { ...s, started: false };
+    } else if (!s.isSpinning && !this.spin && !this.highlight) {
       this.rotation = state.rotation;
     }
     this.dirty = true;
@@ -145,7 +233,13 @@ class WheelView {
   frame() {
     if (this.spin) {
       const s = this.spin;
-      const t = Math.min(1, Math.max(0, (this.serverNow() - s.startAt) / s.durationMs));
+      const elapsed = this.serverNow() - s.startAt;
+      const t = Math.min(1, Math.max(0, elapsed / s.durationMs));
+      if (!s.started && elapsed >= 0) {
+        s.started = true;
+        hideWinner();
+        if (t < 0.2) Sound.spinStart(); // skip for devices that joined halfway through
+      }
       const ease = 1 - Math.pow(1 - t, 4);
       this.rotation = s.fromRotation + (s.toRotation - s.fromRotation) * ease;
       const seg = this.segmentAtPointer();
@@ -155,10 +249,18 @@ class WheelView {
         this.spin = null;
         this.finishedSpinId = s.spinId;
         this.lastSegment = -1;
+        this.highlight = { id: s.winnerId, start: performance.now(), until: performance.now() + 3500 };
+        Sound.stop();
+        // Let the winning slice flash for a moment before the result pops up.
+        setTimeout(() => this.onSpinEnd?.(s), reducedMotion() ? 0 : 900);
+      }
+    } else if (this.highlight) {
+      if (performance.now() >= this.highlight.until) {
+        this.highlight = null;
         if (this.pendingItems) this.items = this.pendingItems;
         this.dirty = true;
-        this.onSpinEnd?.(s);
       }
+      this.draw(false);
     } else if (this.dirty) {
       this.draw(false);
     }
@@ -204,7 +306,7 @@ class WheelView {
       g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fillStyle = '#bbb'; g.fill();
       g.rotate(-this.rotation);
       g.fillStyle = '#fff'; g.font = `600 ${R * 0.1}px ${getComputedStyle(document.body).fontFamily}`;
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('尚無名單', 0, 0);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('尚無號碼', 0, 0);
       g.restore();
       this.drawPointer(cx, cy, R);
       return;
@@ -218,6 +320,19 @@ class WheelView {
       g.lineWidth = Math.max(1, R * 0.006);
       g.strokeStyle = th.glow ? '#07070d' : 'rgba(255,255,255,.55)';
       g.stroke();
+
+      // flash the winning slice after the wheel stops
+      if (this.highlight && s.item.id === this.highlight.id) {
+        const pulse = 0.5 + 0.5 * Math.sin((performance.now() - this.highlight.start) / 110);
+        g.fillStyle = `rgba(255,255,255,${0.15 + pulse * 0.45})`;
+        g.fill();
+        g.save();
+        g.lineWidth = R * 0.035;
+        g.strokeStyle = th.bulbs || th.rim;
+        g.shadowColor = th.bulbs || '#ffffff'; g.shadowBlur = R * 0.08 * pulse;
+        g.stroke();
+        g.restore();
+      }
 
       // label
       const mid = (a0 + a1) / 2, arc = (s.end - s.start) * R * 0.6;
@@ -284,14 +399,71 @@ function showWinner(name, by) {
   if (!m) {
     m = document.createElement('div');
     m.id = 'winner-modal';
-    m.className = 'modal';
-    m.innerHTML = `<div class="card"><div class="muted">🎉 恭喜中獎 🎉</div><div class="winner-name"></div>
-      <div class="muted by"></div><p><button class="primary">關閉</button></p></div>`;
-    m.addEventListener('click', e => { if (e.target === m || e.target.tagName === 'BUTTON') m.classList.add('hidden'); });
+    m.className = 'modal hidden';
+    m.innerHTML = `<div class="card winner-card">
+        <div class="winner-label">🎉 開出號碼 🎉</div>
+        <div class="bingo-ball"><div class="bingo-face"><span class="winner-name"></span></div></div>
+        <div class="muted by"></div>
+        <p><button class="primary">關閉</button></p>
+      </div>`;
+    m.addEventListener('click', e => { if (e.target === m || e.target.tagName === 'BUTTON') hideWinner(); });
     document.body.appendChild(m);
   }
-  m.querySelector('.winner-name').textContent = name;
+  const el = m.querySelector('.winner-name');
+  el.textContent = name;
+  // Shrink long text so it still fits on the ball.
+  const len = [...String(name)].length;
+  el.style.fontSize = len <= 2 ? '' : len <= 3 ? '0.8em' : len <= 5 ? '0.55em' : '0.38em';
   m.querySelector('.by').textContent = by ? `由 ${by} 轉動` : '';
+
+  // Restart the CSS entrance animation every time.
+  m.classList.add('hidden');
+  void m.offsetWidth;
   m.classList.remove('hidden');
   Sound.win();
+  if (!reducedMotion()) confetti();
+}
+
+function hideWinner() { document.getElementById('winner-modal')?.classList.add('hidden'); }
+
+/** Full-screen confetti burst in the current theme's colours. */
+function confetti() {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'confetti';
+  document.body.appendChild(canvas);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = canvas.width = innerWidth * dpr, H = canvas.height = innerHeight * dpr;
+  const g = canvas.getContext('2d');
+  const colors = (THEMES[document.body.dataset.theme] || THEMES.classic).colors.concat(['#ffffff', '#ffd700']);
+  const parts = [];
+  const burst = (x, y, dir, n) => {
+    for (let i = 0; i < n; i++) {
+      const angle = -Math.PI / 2 + dir * (0.25 + Math.random() * 0.6) + (Math.random() - 0.5) * 0.5;
+      const speed = (9 + Math.random() * 11) * dpr;
+      parts.push({
+        x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        w: (6 + Math.random() * 6) * dpr, h: (8 + Math.random() * 10) * dpr,
+        rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.35,
+        color: colors[Math.floor(Math.random() * colors.length)], wobble: Math.random() * TAU,
+      });
+    }
+  };
+  burst(0, H, 1, 90);        // bottom-left, shooting up and right
+  burst(W, H, -1, 90);       // bottom-right, shooting up and left
+  burst(W / 2, H * 0.45, 0, 60);
+  const start = performance.now(), life = 4000;
+  (function step(now) {
+    const age = now - start;
+    g.clearRect(0, 0, W, H);
+    g.globalAlpha = Math.max(0, 1 - Math.max(0, age - life + 1000) / 1000);
+    for (const p of parts) {
+      p.vy += 0.32 * dpr; p.vx *= 0.99; p.vy *= 0.99;
+      p.x += p.vx + Math.sin(p.wobble += 0.1) * dpr; p.y += p.vy; p.rot += p.vr;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
+      g.fillStyle = p.color;
+      g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.wobble)));
+      g.restore();
+    }
+    if (age < life) requestAnimationFrame(step); else canvas.remove();
+  })(start);
 }

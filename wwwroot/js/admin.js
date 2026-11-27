@@ -10,6 +10,7 @@
 
   const conn = newConnection();
   const wheel = new WheelView($('#wheel'));
+  attachSoundButton();
   let state = null;          // AdminState
   let version = -1;
   const selected = new Set();
@@ -117,7 +118,7 @@
     pushItems();
   });
   $('#btn-clear-items').addEventListener('click', () => {
-    if (items.length && confirm('確定要清空整份名單？')) { items = []; pushItems(); }
+    if (items.length && confirm('確定要清空所有號碼？')) { items = []; pushItems(); }
   });
 
   // CSV import: try strict UTF-8 first (with or without BOM), fall back to Big5 for Excel exports.
@@ -138,7 +139,7 @@
       }))
       .filter(r => r.name);
     if (!rows.length) { toast('CSV 沒有可匯入的資料'); return; }
-    const replace = !items.length || confirm(`讀到 ${rows.length} 筆。按「確定」取代目前名單，按「取消」附加到名單後面。`);
+    const replace = !items.length || confirm(`讀到 ${rows.length} 筆。按「確定」取代目前號碼，按「取消」附加到號碼後面。`);
     items = replace ? rows : items.concat(rows);
     await pushItems();
     toast(`已匯入 ${rows.length} 筆`);
@@ -157,7 +158,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   $('#btn-sample').addEventListener('click', () =>
-    download('wheel-sample.csv', 'name,weight,color\n頭獎 iPhone,1,#e63946\n二獎 禮券,3,\n三獎 咖啡券,5,\n'));
+    download('wheel-sample.csv', 'name,weight,color\n1,1,\n2,1,\n3,1,\n4,1,\n5,1,\n'));
 
   // ---------- connections: limit, lock, kick, ban ----------
 
@@ -273,7 +274,7 @@
   }
   $('#btn-export').addEventListener('click', () => {
     const q = v => `"${String(v).replace(/"/g, '""')}"`;
-    const lines = ['輪次,時間,中獎,觸發者', ...state.room.history.map(h =>
+    const lines = ['輪次,時間,號碼,觸發者', ...state.room.history.map(h =>
       [h.round, formatTime(h.timestamp), h.winnerName, h.triggeredBy].map(q).join(','))];
     download(`wheel-${roomId}-history.csv`, lines.join('\n'));
   });

@@ -167,7 +167,7 @@ public sealed partial class RoomManager(IHubContext<RoomHub> hub, ILogger<RoomMa
         lock (room.Gate)
         {
             if (room.Spin.IsSpinning) return "輪盤正在轉動中";
-            if (room.Items.Count == 0) return "名單是空的";
+            if (room.Items.Count == 0) return "號碼清單是空的";
 
             string triggeredBy;
             if (caller.IsAdmin) triggeredBy = "主控台";
@@ -261,7 +261,7 @@ public sealed partial class RoomManager(IHubContext<RoomHub> hub, ILogger<RoomMa
     public string? SetItems(ConnInfo admin, List<WheelItem>? items)
     {
         items ??= [];
-        if (items.Count > MaxItems) return $"名單最多 {MaxItems} 筆";
+        if (items.Count > MaxItems) return $"號碼最多 {MaxItems} 個";
         var seen = new HashSet<string>();
         var clean = new List<WheelItem>(items.Count);
         foreach (var i in items)
@@ -283,7 +283,7 @@ public sealed partial class RoomManager(IHubContext<RoomHub> hub, ILogger<RoomMa
         var room = GetRoom(admin);
         lock (room.Gate)
         {
-            if (room.Spin.IsSpinning) return "轉動中無法修改名單";
+            if (room.Spin.IsSpinning) return "轉動中無法修改號碼";
             room.Items = clean;
             Touch(room);
         }

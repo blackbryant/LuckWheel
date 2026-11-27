@@ -42,7 +42,45 @@ label.check { display: flex; align-items: center; gap: .5em; cursor: pointer; }
 /* ---------- result modal & toast ---------- */
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
 .modal .card { max-width: 520px; width: 100%; text-align: center; }
-.winner-name { font-size: clamp(2em, 7vw, 3.4em); font-weight: 800; color: var(--accent); margin: .2em 0; word-break: break-word; }
+/* winning number: bingo ball */
+.winner-card { animation: card-pop .45s cubic-bezier(.2, 1.4, .4, 1) both; overflow: hidden; }
+.winner-label { font-size: 1.3em; font-weight: 700; animation: label-bounce 1s ease-in-out .5s infinite; }
+.bingo-ball {
+  --size: clamp(170px, 46vw, 260px);
+  width: var(--size); height: var(--size); margin: 18px auto 14px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.95) 0 8%, transparent 30%),
+              radial-gradient(circle at 50% 50%, var(--accent) 0 62%, color-mix(in srgb, var(--accent) 55%, #000) 100%);
+  box-shadow: 0 18px 40px rgba(0,0,0,.35), inset 0 -12px 30px rgba(0,0,0,.25);
+  animation: ball-in .9s cubic-bezier(.2, 1.5, .4, 1) .1s both, ball-glow 1.6s ease-in-out 1s infinite;
+}
+.bingo-face {
+  width: 64%; height: 64%; border-radius: 50%; background: #fff; color: #1d1d1d;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  box-shadow: inset 0 4px 10px rgba(0,0,0,.18);
+  font-size: calc(var(--size) * .34); font-weight: 900; line-height: 1.05; padding: 6%;
+}
+.bingo-face .winner-name { color: inherit; margin: 0; font-size: inherit; word-break: break-word; }
+@keyframes card-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes ball-in {
+  0%   { transform: translateY(-120%) scale(.2) rotate(-540deg); opacity: 0; }
+  60%  { transform: translateY(0) scale(1.15) rotate(15deg); opacity: 1; }
+  80%  { transform: scale(.95) rotate(-5deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes ball-glow {
+  0%, 100% { box-shadow: 0 18px 40px rgba(0,0,0,.35), inset 0 -12px 30px rgba(0,0,0,.25), 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); }
+  50%      { box-shadow: 0 18px 40px rgba(0,0,0,.35), inset 0 -12px 30px rgba(0,0,0,.25), 0 0 0 22px color-mix(in srgb, var(--accent) 0%, transparent); }
+}
+@keyframes label-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .winner-card, .winner-label, .bingo-ball { animation: none; }
+}
+.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 55; }
+.sound-btn { position: fixed; right: 16px; bottom: 16px; z-index: 45; border-radius: 999px; padding: .6em 1.1em;
+  background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #222; color: #fff; padding: .6em 1.1em;
   border-radius: 8px; z-index: 60; max-width: calc(100% - 32px); opacity: 0; transition: opacity .2s; pointer-events: none; }
 #toast.show { opacity: 1; }

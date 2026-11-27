@@ -19,6 +19,7 @@
 
   const conn = newConnection();
   const wheel = new WheelView($('#wheel'));
+  attachSoundButton();
   wheel.onSpinEnd = s => showWinner(s.winnerName, s.triggeredBy);
 
   function view(id) {
@@ -101,7 +102,7 @@
     $('#r-spin').classList.toggle('hidden', !canSpin);
     $('#r-spin').disabled = next.spin.isSpinning || next.items.length === 0;
     $('#r-hint').textContent = next.spin.isSpinning ? '轉動中…'
-      : next.items.length === 0 ? '等待主控台準備名單'
+      : next.items.length === 0 ? '等待主控台準備號碼'
       : canSpin ? '' : (next.hostName ? `等待主持人 ${next.hostName} 轉動` : '等待主控台轉動');
 
     $('#r-no-history').classList.toggle('hidden', next.history.length > 0);
