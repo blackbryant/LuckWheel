@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>加入輪盤</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body data-theme="classic">
+  <!-- 輸入暱稱 -->
+  <div id="v-name" class="center-page hidden">
+    <form class="card" id="name-form">
+      <div class="status-icon">🎡</div>
+      <h2>加入房間 <span id="name-room"></span></h2>
+      <p class="muted" id="name-host-note">請輸入你的暱稱</p>
+      <input type="text" id="name-input" maxlength="20" placeholder="暱稱（1–20 字）" autocomplete="nickname" required>
+      <button class="primary" type="submit">加入</button>
+    </form>
+  </div>
+
+  <!-- 狀態頁：連線中、額滿、鎖定、封鎖、被踢 -->
+  <div id="v-status" class="center-page">
+    <div class="card">
+      <div class="status-icon" id="st-icon">⏳</div>
+      <h2 id="st-title">連線中…</h2>
+      <p class="muted" id="st-text"></p>
+      <p><button class="primary hidden" id="st-retry">重新嘗試</button></p>
+    </div>
+  </div>
+
+  <!-- 房間 -->
+  <div id="v-room" class="phone hidden">
+    <div class="row">
+      <div><span class="muted">房間</span> <b id="r-code"></b></div>
+      <span class="badge hidden" id="r-host">您是主持人</span>
+      <div class="spacer"></div>
+      <div class="muted">在線 <span id="r-count">0</span> / <span id="r-max">0</span></div>
+    </div>
+    <div class="wheel-wrap"><canvas id="wheel"></canvas></div>
+    <div style="text-align:center">
+      <button class="primary big-spin hidden" id="r-spin">旋轉輪盤</button>
+      <p class="muted" id="r-hint"></p>
+    </div>
+    <div class="card">
+      <h3>抽獎紀錄</h3>
+      <ul class="list" id="r-history"></ul>
+      <p class="muted hidden" id="r-no-history">尚無紀錄。</p>
+    </div>
+    <p class="muted" style="text-align:center;font-size:.85em">暱稱：<span id="r-name"></span> · <a href="#" id="r-rename">更改</a></p>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/join.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: wheel-app
+    runtime: docker
+    plan: free            # 正式活動前改成 starter，避免閒置休眠
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    numInstances: 1       # 房間狀態在記憶體中，必須維持單一實例
+    autoDeploy: true

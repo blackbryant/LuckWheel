@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>多人同步輪盤</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body data-theme="classic">
+  <div class="center-page">
+    <div class="card">
+      <div class="status-icon">🎡</div>
+      <h1>多人同步輪盤</h1>
+      <p class="muted">在大螢幕建立房間，現場用手機掃碼加入。</p>
+      <p><button class="primary" id="create">建立新輪盤房間</button></p>
+      <hr style="border:none;border-top:1px solid var(--border);margin:20px 0">
+      <p class="muted">已有房間代碼？</p>
+      <form id="join-form" class="row" style="flex-wrap:nowrap">
+        <input type="text" id="code" placeholder="6 碼房間代碼" maxlength="6" autocomplete="off"
+               style="margin:0;text-transform:uppercase">
+        <button type="submit">加入</button>
+      </form>
+    </div>
+  </div>
+  <script src="js/common.js"></script>
+  <script>
+    $('#create').addEventListener('click', async () => {
+      const btn = $('#create');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/rooms', { method: 'POST' });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || '建立失敗');
+        const { roomId, adminKey } = await res.json();
+        storageSet(`wheel:admin:${roomId}`, adminKey);
+        location.href = `admin.html?room=${roomId}#key=${adminKey}`;
+      } catch (e) {
+        toast(e.message);
+        btn.disabled = false;
+      }
+    });
+    $('#join-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const code = $('#code').value.trim().toUpperCase();
+      if (code) location.href = `join.html?room=${encodeURIComponent(code)}`;
+    });
+  </script>
+</body>
+</html>

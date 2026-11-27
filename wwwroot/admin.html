@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>輪盤主控台</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body data-theme="classic">
+  <div id="gate" class="center-page">
+    <div class="card"><div class="status-icon">⏳</div><p id="gate-text">連線中…</p></div>
+  </div>
+
+  <div id="app" class="admin hidden">
+    <div class="stage">
+      <div class="topbar">
+        <div>
+          <div class="muted" style="font-size:.85em">房間代碼</div>
+          <div class="room-code" id="room-code"></div>
+        </div>
+        <div>
+          <div class="muted" style="font-size:.85em">已連線</div>
+          <div style="font-size:1.4em;font-weight:700"><span id="top-count">0</span> / <span id="top-max">0</span>
+            <span id="top-locked" class="badge off hidden">已鎖定</span></div>
+        </div>
+        <div class="spacer"></div>
+        <button id="btn-qr" class="primary">顯示 QR Code</button>
+        <button id="btn-host-qr">主持人 QR Code</button>
+      </div>
+      <div class="wheel-wrap"><canvas id="wheel"></canvas></div>
+      <button id="btn-spin" class="primary big-spin">開始轉動</button>
+      <div class="muted" id="host-line"></div>
+    </div>
+
+    <div class="side">
+      <div class="tabs">
+        <button data-tab="items" class="active">名單</button>
+        <button data-tab="conns">連線管理</button>
+        <button data-tab="settings">設定</button>
+        <button data-tab="history">紀錄</button>
+      </div>
+      <div class="card">
+        <!-- 名單 -->
+        <div data-panel="items">
+          <section>
+            <label class="drop" id="drop">
+              拖曳 CSV 到這裡，或點擊選擇檔案
+              <input type="file" id="csv-file" accept=".csv,text/csv" class="hidden">
+            </label>
+            <div class="row" style="margin-top:8px">
+              <button class="small" id="btn-sample">下載 CSV 範例</button>
+              <div class="spacer"></div>
+              <button class="small" id="btn-shuffle">打亂順序</button>
+              <button class="small danger" id="btn-clear-items">清空</button>
+            </div>
+          </section>
+          <section>
+            <form id="add-form" class="row" style="flex-wrap:nowrap">
+              <input type="text" id="add-name" placeholder="新增項目名稱" maxlength="40" style="flex:1">
+              <input type="number" id="add-weight" value="1" min="0.1" step="0.1" style="width:4.5em" title="權重">
+              <button type="submit">新增</button>
+            </form>
+          </section>
+          <section>
+            <div class="muted" style="margin-bottom:6px">共 <span id="item-count">0</span> 項（權重越大，扇形與機率越大）</div>
+            <ul class="list" id="item-list"></ul>
+          </section>
+        </div>
+
+        <!-- 連線管理 -->
+        <div data-panel="conns" class="hidden">
+          <section>
+            <div class="count-big"><span id="c-count">0</span> / <span id="c-max">0</span></div>
+            <div id="over-limit" class="warn hidden"></div>
+          </section>
+          <section>
+            <h3>連線人數上限</h3>
+            <form id="max-form" class="row">
+              <input type="number" id="max-input" min="1" max="500" style="width:6em">
+              <button type="submit">套用</button>
+              <span class="muted">1–500 人，主控台不計入</span>
+            </form>
+            <div style="margin-top:8px;display:grid;gap:6px">
+              <label class="check"><input type="checkbox" id="s-reserve"> 保留 1 個名額給主持人</label>
+              <label class="check"><input type="checkbox" id="s-locked"> 鎖定房間（暫停接受新連線）</label>
+            </div>
+          </section>
+          <section>
+            <div class="row">
+              <h3 style="margin:0">連線裝置</h3>
+              <div class="spacer"></div>
+              <button class="small danger" id="btn-kick-selected" disabled>踢出選取（<span id="sel-count">0</span>）</button>
+            </div>
+            <div class="row" style="margin:8px 0">
+              <button class="small danger" id="btn-kick-all">全部踢出</button>
+              <label class="check muted" style="font-size:.9em"><input type="checkbox" id="kick-all-host"> 包含主持人</label>
+            </div>
+            <ul class="list" id="participant-list"></ul>
+            <p class="muted hidden" id="no-participants">目前沒有裝置連線。</p>
+          </section>
+          <section>
+            <h3>封鎖名單</h3>
+            <ul class="list" id="banned-list"></ul>
+            <p class="muted hidden" id="no-banned">沒有被封鎖的裝置。</p>
+          </section>
+        </div>
+
+        <!-- 設定 -->
+        <div data-panel="settings" class="hidden">
+          <section>
+            <h3>視覺樣式</h3>
+            <div class="theme-grid" id="theme-grid"></div>
+          </section>
+          <section>
+            <h3>轉動權限</h3>
+            <label class="check"><input type="radio" name="mode" value="host"> 指定主持人模式（只有主持人可轉動）</label>
+            <label class="check"><input type="radio" name="mode" value="open"> 開放模式（所有連線裝置都可轉動）</label>
+          </section>
+          <section>
+            <h3>抽獎規則</h3>
+            <label class="check"><input type="checkbox" id="s-remove"> 中獎後自動移除</label>
+            <label class="check"><input type="checkbox" id="s-sound"> 音效</label>
+          </section>
+        </div>
+
+        <!-- 紀錄 -->
+        <div data-panel="history" class="hidden">
+          <div class="row" style="margin-bottom:10px">
+            <button class="small" id="btn-export">匯出紀錄 CSV</button>
+            <div class="spacer"></div>
+            <button class="small danger" id="btn-clear-history">清除紀錄</button>
+          </div>
+          <table>
+            <thead><tr><th>#</th><th>時間</th><th>中獎</th><th>觸發者</th></tr></thead>
+            <tbody id="history-body"></tbody>
+          </table>
+          <p class="muted hidden" id="no-history">尚無紀錄。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="qr-modal" class="modal hidden">
+    <div class="card">
+      <h2 id="qr-title"></h2>
+      <div id="qr-local-warn" class="warn hidden" style="margin-bottom:12px">
+        目前用 localhost 開啟，手機無法連線。請改用這台電腦的區網 IP（例如 http://192.168.x.x:5080）開啟主控台。
+      </div>
+      <div class="qr-box" id="qr-box"></div>
+      <p style="word-break:break-all"><a id="qr-url" target="_blank" rel="noopener"></a></p>
+      <p class="muted" id="qr-note"></p>
+      <div class="row" style="justify-content:center">
+        <button id="qr-copy">複製連結</button>
+        <button id="qr-regen" class="danger hidden">重新產生主持人連結</button>
+        <button id="qr-close" class="primary">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
